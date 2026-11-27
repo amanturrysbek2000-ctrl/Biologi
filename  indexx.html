@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Биология — Интерактивный QR-тест</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Неоновые свечения на фоне */
+        .bg-glow {
+            position: fixed;
+            width: 550px;
+            height: 550px;
+            background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0) 70%);
+            border-radius: 50%;
+            top: -120px;
+            left: -120px;
+            z-index: 0;
+            pointer-events: none;
+            animation: float 10s infinite alternate ease-in-out;
+        }
+
+        .bg-glow-2 {
+            position: fixed;
+            width: 550px;
+            height: 550px;
+            background: radial-gradient(circle, rgba(244, 63, 94, 0.12) 0%, rgba(15, 23, 42, 0) 70%);
+            border-radius: 50%;
+            right: -120px;
+            bottom: -120px;
+            z-index: 0;
+            pointer-events: none;
+            animation: float 10s infinite alternate ease-in-out -5s;
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(40px, 40px) scale(1.15); }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1150px;
+            margin: 0 auto;
+            padding: 24px 20px;
+        }
+
+        /* Стеклянные карточки */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            box-shadow: 0 20px 45px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Верхняя панель доски */
+        .board-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            padding: 22px 28px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .qr-section {
+            display: flex;
+            align-items: center;
+            gap: 22px;
+        }
+
+        .qr-box {
+            background: #ffffff;
+            padding: 12px;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(56, 189, 248, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .title-block h1 {
+            font-size: 2.1rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 6px;
+        }
+
+        .title-block p {
+            color: #94a3b8;
+            font-size: 1.05rem;
+        }
+
+        .room-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #38bdf8;
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #22c55e;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #22c55e;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.8); }
+        }
+
+        .board-actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(15, 23, 42, 0.65);
+            color: #f8fafc;
+            padding: 12px 20px;
+            border-radius: 14px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.15);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7, #38bdf8);
+            border: none;
+            color: #0f172a;
+            font-weight: 700;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #38bdf8, #7dd3fc);
+            color: #0f172a;
+        }
+
+        .btn-danger {
+            border-color: rgba(244, 63, 94, 0.4);
+            color: #fda4af;
+        }
+
+        .btn-danger:hover {
+            background: rgba(244, 63, 94, 0.2);
+            border-color: #f43f5e;
+            color: #fff;
+        }
+
+        /* Рейтинг участников */
+        .results-panel {
+            padding: 26px 28px;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .results-header h2 {
+            font-size: 1.4rem;
+            color: #e2e8f0;
+        }
+
+        .count-badge {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            color: #94a3b8;
+        }
+
+        .results-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 48px 20px;
+            color: #64748b;
+            font-size: 1.15rem;
+        }
+
+        .result-row {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 16px 22px;
+            animation: slideIn 0.4s ease forwards;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        .student-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .rank-num {
+            background: rgba(56, 189, 248, 0.15);
+            color: #38bdf8;
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+
+        .score-text {
+            color: #4ade80;
+            font-size: 1.25rem;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 14px;
+            background: rgba(255, 255, 255, 0.07);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #16a34a, #22c55e, #4ade80);
+            border-radius: 999px;
+            transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 0 12px rgba(34, 197, 94, 0.5);
+        }
+
+        /* Экран прохождения теста на телефоне */
+        .quiz-container {
+            max-width: 680px;
+            margin: 20px auto;
+            padding: 16px;
+        }
+
+        .quiz-card {
+            padding: 32px 26px;
+        }
+
+        .quiz-badge {
+            display: inline-block;
+            background: rgba(56, 189, 248, 0.15);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #38bdf8;
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-bottom: 18px;
+        }
+
+        .quiz-title {
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 12px;
+        }
+
+        .name-input {
+            width: 100%;
+            padding: 16px 20px;
+            border-radius: 14px;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            background: rgba(15, 23, 42, 0.8);
+            color: #ffffff;
+            font-size: 1.15rem;
+            margin: 18px 0;
+            outline: none;
+        }
+
+        .name-input:focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+        }
+
+        .question-text {
+            font-size: 1.35rem;
+            font-weight: 700;
+            line-height: 1.45;
+            margin-bottom: 22px;
+            color: #f8fafc;
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .option-btn {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            width: 100%;
+            text-align: left;
+            padding: 15px 18px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(15, 23, 42, 0.65);
+            color: #f1f5f9;
+            font-size: 1.08rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .option-btn:hover:not(:disabled) {
+            border-color: #38bdf8;
+            background: rgba(56, 189, 248, 0.12);
+        }
+
+        .option-letter {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: rgba(56, 189, 248, 0.18);
+            color: #38bdf8;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .option-btn.correct {
+            border-color: #22c55e;
+            background: rgba(34, 197, 94, 0.2);
+        }
+
+        .option-btn.correct .option-letter {
+            background: #22c55e;
+            color: #0f172a;
+        }
+
+        .option-btn.wrong {
+            border-color: #f43f5e;
+            background: rgba(244, 63, 94, 0.2);
+        }
+
+        .option-btn.wrong .option-letter {
+            background: #f43f5e;
+            color: #ffffff;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 640px) {
+            .board-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .qr-section {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .title-block h1 {
+                font-size: 1.65rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-glow"></div>
+    <div class="bg-glow-2"></div>
+
+    <!-- ЭКРАН ДОСКИ -->
+    <div id="boardView" class="container">
+        <div class="glass-panel board-header">
+            <div class="qr-section">
+                <div class="qr-box">
+                    <div id="qrcode"></div>
+                </div>
+                <div class="title-block">
+                    <h1>🧬 Биология: QR-тест</h1>
+                    <p>Отсканируйте QR-код камерой телефона, введите имя и ответьте на 15 вопросов</p>
+                    <div class="room-badge">
+                        <span class="live-dot"></span>
+                        <span>Комната: <strong id="roomLabel">---</strong></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="board-actions">
+                <button class="btn btn-primary" onclick="createNewRoom()">➕ Новая комната</button>
+                <button class="btn btn-danger" onclick="clearResults()">🗑️ Очистить</button>
+                <button class="btn" onclick="openTestTab()">📱 Открыть тест здесь</button>
+            </div>
+        </div>
+
+        <div class="glass-panel results-panel">
+            <div class="results-header">
+                <h2>🏆 Результаты участников</h2>
+                <span class="count-badge" id="participantsCount">Участников: 0</span>
+            </div>
+            <div id="resultsList" class="results-list">
+                <div class="empty-state">Ожидание ответов... Отсканируйте QR-код выше, чтобы начать тест.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ЭКРАН ТЕСТА ДЛЯ УЧЕНИКА -->
+    <div id="quizView" class="quiz-container hidden">
+        <!-- Шаг 1: Ввод имени -->
+        <div id="nameStep" class="glass-panel quiz-card">
+            <div class="quiz-badge">🧬 Тест по биологии • 15 вопросов</div>
+            <h2 class="quiz-title">Добро пожаловать!</h2>
+            <p style="color: #cbd5e1; font-size: 1.05rem;">Введите ваше имя и фамилию, чтобы результат появился на интерактивной доске.</p>
+            <input type="text" id="studentNameInput" class="name-input" placeholder="Например: Амир" maxlength="30" autocomplete="off">
+            <button class="btn btn-primary" style="width: 100%; justify-content: center; padding: 16px; font-size: 1.15rem;" onclick="startQuiz()">🚀 Начать тест</button>
+        </div>
+
+        <!-- Шаг 2: Вопросы -->
+        <div id="questionStep" class="glass-panel quiz-card hidden">
+            <div class="quiz-badge" id="questionCounter">❓ вопрос 1/15</div>
+            <div class="question-text" id="questionText"></div>
+            <div class="options-list" id="optionsList"></div>
+            <button id="nextQuestionBtn" class="btn btn-primary hidden" style="width: 100%; justify-content: center; margin-top: 22px; padding: 15px; font-size: 1.1rem;" onclick="nextQuestion()">Следующий вопрос →</button>
+        </div>
+
+        <!-- Шаг 3: Итог ученика -->
+        <div id="finishStep" class="glass-panel quiz-card hidden" style="text-align: center;">
+            <div class="quiz-badge">🎉 Тест завершён</div>
+            <h2 class="quiz-title" id="finishTitle">Отличная работа!</h2>
+            <p id="finishScoreText" style="font-size: 1.35rem; color: #4ade80; font-weight: 700; margin: 16px 0;"></p>
+            <p id="syncStatusText" style="color: #94a3b8; font-size: 1rem; margin-bottom: 24px;">Отправляем результат на доску...</p>
+            <button id="doneBtn" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 16px; font-size: 1.15rem;" onclick="submitFinalResult()">✅ Готово</button>
+        </div>
+    </div>
+
+    <script>
+        const QUESTIONS = [
+            {
+                q: "Какой органоид клетки отвечает за синтез АТФ и называется «энергетической станцией»?",
+                options: ["Рибосома", "Митохондрия", "Аппарат Гольджи"],
+                correct: 1
+            },
+            {
+                q: "Какой газ поглощают зелёные растения из воздуха в процессе фотосинтеза?",
+                options: ["Кислород", "Азот", "Углекислый газ"],
+                correct: 2
+            },
+            {
+                q: "Сколько хромосом содержится в нормальной соматической (неполовой) клетке человека?",
+                options: ["46 хромосом", "23 хромосомы", "48 хромосом"],
+                correct: 0
+            },
+            {
+                q: "Какая группа крови делает человека универсальным донором эритроцитов?",
+                options: ["IV (AB)", "I (0)", "II (A)"],
+                correct: 1
+            },
+            {
+                q: "Какой отдел головного мозга человека отвечает за координацию движений и равновесие?",
+                options: ["Мозжечок", "Продолговатый мозг", "Мозолистое тело"],
+                correct: 0
+            },
+            {
+                q: "Какое вещество придаёт листьям растений зелёный цвет и улавливает солнечный свет?",
+                options: ["Каротин", "Хлорофилл", "Крахмал"],
+                correct: 1
+            },
+            {
+                q: "К какому классу позвоночных животных относятся лягушки и тритоны?",
+                options: ["Пресмыкающиеся", "Земноводные", "Хрящевые рыбы"],
+                correct: 1
+            },
+            {
+                q: "Какой орган пищеварительной системы человека вырабатывает желчь?",
+                options: ["Поджелудочная железа", "Печень", "Селезёнка"],
+                correct: 1
+            },
+            {
+                q: "Как называется наука, изучающая грибы?",
+                options: ["Бриология", "Микология", "Альгология"],
+                correct: 1
+            },
+            {
+                q: "Какие клетки крови отвечают за защиту организма от инфекций и выработку иммунитета?",
+                options: ["Лейкоциты", "Эритроциты", "Тромбоциты"],
+                correct: 0
+            },
+            {
+                q: "Из каких мономеров построены молекулы белков?",
+                options: ["Нуклеотидов", "Аминокислот", "Моносахаридов"],
+                correct: 1
+            },
+            {
+                q: "Какая сосудистая ткань растений проводит воду и минеральные соли от корней к листьям?",
+                options: ["Флоэма (луб)", "Ксилема (древесина)", "Камбий"],
+                correct: 1
+            },
+            {
+                q: "Какой витамин синтезируется в коже человека под действием ультрафиолетовых лучей солнца?",
+                options: ["Витамин C", "Витамин D", "Витамин B12"],
+                correct: 1
+            },
+            {
+                q: "Как называются организмы, способные самостоятельно создавать органические вещества из неорганических?",
+                options: ["Автотрофы", "Гетеротрофы", "Редуценты"],
+                correct: 0
+            },
+            {
+                q: "Какая камера сердца человека выталкивает артериальную кровь в большой круг кровообращения (аорту)?",
+                options: ["Правый желудочек", "Левое предсердие", "Левый желудочек"],
+                correct: 2
+            }
+        ];
+
+        const LETTERS = ["А", "Б", "В"];
+        const NTFY_SERVER = "https://ntfy.sh";
+        const TOPIC_PREFIX = "bio_quiz_kg_2026_";
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const mode = urlParams.get("mode");
+        let roomCode = urlParams.get("room") || localStorage.getItem("bio_current_room") || generateRoomCode();
+
+        let resultsMap = {};
+        let clearedAfterTimestamp = 0;
+        let eventSource = null;
+
+        // Переменные для ученика
+        let studentName = "";
+        let currentQIndex = 0;
+        let score = 0;
+        let answeredCurrent = false;
+        let resultSent = false;
+
+        function generateRoomCode() {
+            const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+            localStorage.setItem("bio_current_room", code);
+            return code;
+        }
+
+        function getBaseUrl() {
+            return window.location.href.split("?")[0];
+        }
+
+        // Инициализация режима
+        if (mode === "quiz") {
+            document.getElementById("boardView").classList.add("hidden");
+            document.getElementById("quizView").classList.remove("hidden");
+        } else {
+            initBoard();
+        }
+
+        // ================= ЛОГИКА ДОСКИ =================
+        function initBoard() {
+            document.getElementById("roomLabel").textContent = roomCode;
+            loadLocalResults();
+            renderQR();
+            renderResults();
+            subscribeToRoom(roomCode);
+        }
+
+        function renderQR() {
+            const qrContainer = document.getElementById("qrcode");
+            qrContainer.innerHTML = "";
+            const quizUrl = `${getBaseUrl()}?mode=quiz&room=${roomCode}`;
+            new QRCode(qrContainer, {
+                text: quizUrl,
+                width: 150,
+                height: 150,
+                colorDark: "#0f172a",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        function createNewRoom() {
+            roomCode = generateRoomCode();
+            resultsMap = {};
+            clearedAfterTimestamp = 0;
+            saveLocalResults();
+            document.getElementById("roomLabel").textContent = roomCode;
+            renderQR();
+            renderResults();
+            subscribeToRoom(roomCode);
+        }
+
+        function clearResults() {
+            resultsMap = {};
+            clearedAfterTimestamp = Math.floor(Date.now() / 1000);
+            saveLocalResults();
+            renderResults();
+        }
+
+        function openTestTab() {
+            const quizUrl = `${getBaseUrl()}?mode=quiz&room=${roomCode}`;
+            window.open(quizUrl, "_blank");
+        }
+
+        function getStorageKey() {
+            return `bio_results_${roomCode}`;
+        }
+
+        function loadLocalResults() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(getStorageKey()) || "{}");
+                resultsMap = saved.results || {};
+                clearedAfterTimestamp = saved.clearedAt || 0;
+            } catch (e) {
+                resultsMap = {};
+            }
+        }
+
+        function saveLocalResults() {
+            localStorage.setItem(getStorageKey(), JSON.stringify({
+                results: resultsMap,
+                clearedAt: clearedAfterTimestamp
+            }));
+        }
+
+        function addOrUpdateStudent(payload) {
+            if (!payload || !payload.name) return;
+            if (payload.ts && payload.ts < clearedAfterTimestamp) return;
+            const key = payload.id || payload.name.toLowerCase();
+            resultsMap[key] = {
+                name: payload.name,
+                score: Number(payload.score) || 0,
+                total: Number(payload.total) || 15,
+                ts: payload.ts || Math.floor(Date.now() / 1000)
+            };
+            saveLocalResults();
+            renderResults();
+        }
+
+        function renderResults() {
+            const listEl = document.getElementById("resultsList");
+            const countEl = document.getElementById("participantsCount");
+            const entries = Object.values(resultsMap).sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                return a.ts - b.ts;
+            });
+
+            countEl.textContent = `Участников: ${entries.length}`;
+
+            if (entries.length === 0) {
+                listEl.innerHTML = `<div class="empty-state">Ожидание ответов... Отсканируйте QR-код выше, чтобы начать тест.</div>`;
+                return;
+            }
+
+            listEl.innerHTML = entries.map((item, idx) => {
+                const percent = Math.round((item.score / item.total) * 100);
+                return `
+                    <div class="result-row">
+                        <div class="result-top">
+                            <div class="student-info">
+                                <span class="rank-num">${idx + 1}</span>
+                                <span>${escapeHtml(item.name)}</span>
+                            </div>
+                            <span class="score-text">${item.score}/${item.total}</span>
+                        </div>
+                        <div class="progress-track">
+                            <div class="progress-fill" style="width: ${percent}%;"></div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function subscribeToRoom(code) {
+            if (eventSource) {
+                eventSource.close();
+            }
+            const topic = `${TOPIC_PREFIX}${code}`;
+            const sinceParam = clearedAfterTimestamp > 0 ? `?since=${clearedAfterTimestamp}` : `?since=12h`;
+            const streamUrl = `${NTFY_SERVER}/${topic}/sse${sinceParam}`;
+
+            eventSource = new EventSource(streamUrl);
+            eventSource.onmessage = function (event) {
+                try {
+                    const wrapper = JSON.parse(event.data);
+                    if (wrapper && wrapper.message) {
+                        const payload = JSON.parse(wrapper.message);
+                        addOrUpdateStudent(payload);
+                    }
+                } catch (e) {
+                    // игнорируем служебные сообщения
+                }
+            };
+        }
+
+        // Синхронизация между вкладками на одном устройстве
+        window.addEventListener("storage", (e) => {
+            if (e.key === getStorageKey()) {
+                loadLocalResults();
+                renderResults();
+            }
+        });
+
+        // ================= ЛОГИКА ТЕСТА УЧЕНИКА =================
+        function startQuiz() {
+            const input = document.getElementById("studentNameInput");
+            const val = input.value.trim();
+            if (!val) {
+                input.focus();
+                input.style.borderColor = "#f43f5e";
+                return;
+            }
+            studentName = val;
+            currentQIndex = 0;
+            score = 0;
+            resultSent = false;
+
+            document.getElementById("nameStep").classList.add("hidden");
+            document.getElementById("questionStep").classList.remove("hidden");
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            answeredCurrent = false;
+            const item = QUESTIONS[currentQIndex];
+            document.getElementById("questionCounter").textContent = `❓ вопрос ${currentQIndex + 1}/${QUESTIONS.length}`;
+            document.getElementById("questionText").textContent = item.q;
+            document.getElementById("nextQuestionBtn").classList.add("hidden");
+
+            const optionsEl = document.getElementById("optionsList");
+            optionsEl.innerHTML = item.options.map((opt, idx) => `
+                <button class="option-btn" onclick="selectOption(${idx}, this)">
+                    <span class="option-letter">${LETTERS[idx]}</span>
+                    <span>${escapeHtml(opt)}</span>
+                </button>
+            `).join("");
+        }
+
+        function selectOption(selectedIndex, btnEl) {
+            if (answeredCurrent) return;
+            answeredCurrent = true;
+
+            const item = QUESTIONS[currentQIndex];
+            const buttons = document.querySelectorAll(".option-btn");
+            buttons.forEach((b) => (b.disabled = true));
+
+            if (selectedIndex === item.correct) {
+                score++;
+                btnEl.classList.add("correct");
+            } else {
+                btnEl.classList.add("wrong");
+                buttons[item.correct].classList.add("correct");
+            }
+
+            const nextBtn = document.getElementById("nextQuestionBtn");
+            nextBtn.textContent = currentQIndex === QUESTIONS.length - 1 ? "🏁 Завершить тест" : "Следующий вопрос →";
+            nextBtn.classList.remove("hidden");
+        }
+
+        function nextQuestion() {
+            currentQIndex++;
+            if (currentQIndex < QUESTIONS.length) {
+                renderQuestion();
+            } else {
+                showFinishScreen();
+            }
+        }
+
+        function showFinishScreen() {
+            document.getElementById("questionStep").classList.add("hidden");
+            document.getElementById("finishStep").classList.remove("hidden");
+            document.getElementById("finishTitle").textContent = `${studentName}, тест пройден!`;
+            document.getElementById("finishScoreText").textContent = `Ваш результат: ${score} из ${QUESTIONS.length}`;
+            document.getElementById("syncStatusText").textContent = "Нажмите «Готово», чтобы отправить баллы на доску.";
+        }
+
+        async function submitFinalResult() {
+            const btn = document.getElementById("doneBtn");
+            const statusEl = document.getElementById("syncStatusText");
+            btn.disabled = true;
+            btn.textContent = "⏳ Отправка...";
+
+            const payload = {
+                id: `${studentName.toLowerCase()}_${Date.now()}`,
+                name: studentName,
+                score: score,
+                total: QUESTIONS.length,
+                ts: Math.floor(Date.now() / 1000)
+            };
+
+            // Сохраняем локально (если открыто на том же устройстве)
+            try {
+                const key = `bio_results_${roomCode}`;
+                const saved = JSON.parse(localStorage.getItem(key) || "{}");
+                const map = saved.results || {};
+                map[payload.id] = payload;
+                localStorage.setItem(key, JSON.stringify({
+                    results: map,
+                    clearedAt: saved.clearedAt || 0
+                }));
+            } catch (e) {}
+
+            // Отправляем через публичный ретранслятор ntfy.sh на доску
+            try {
+                const topic = `${TOPIC_PREFIX}${roomCode}`;
+                await fetch(`${NTFY_SERVER}/${topic}`, {
+                    method: "POST",
+                    body: JSON.stringify(payload)
+                });
+                resultSent = true;
+                btn.textContent = "✅ Отправлено на доску!";
+                statusEl.textContent = "Ваш результат уже появился на интерактивной доске.";
+                statusEl.style.color = "#4ade80";
+            } catch (err) {
+                btn.disabled = false;
+                btn.textContent = "🔄 Повторить отправку";
+                statusEl.textContent = "Ошибка сети. Проверьте интернет и нажмите ещё раз.";
+                statusEl.style.color = "#f43f5e";
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
